@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Z Raporu Düzenleyici</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+body { font-family: Arial, sans-serif; margin: 20px; background: #f5f5f5; }
+.container { background: white; padding: 20px; border-radius: 10px; max-width: 900px; margin: auto; box-shadow: 0 0 10px rgba(0,0,0,0.1);}
+label { font-weight: bold; display: block; margin-top: 10px; }
+.row { display: flex; gap: 10px; }
+.col { flex: 1; min-width: 120px; }
+input, select, button, textarea { padding: 8px; width: 100%; margin-top: 5px; border: 1px solid #ccc; border-radius: 5px; box-sizing: border-box; }
+button { background: #28a745; color: white; border: none; cursor: pointer; margin-top: 15px; padding: 10px; }
+button:hover { background: #218838; }
+.small { font-size: 0.9em; color: #555; }
+.table-wrap { max-height:200px; overflow:auto; margin-top:10px; background:#fff; padding:8px; border-radius:6px; border:1px solid #e0e0e0; }
+table { width:100%; border-collapse: collapse; }
+th, td { border:1px solid #eee; padding:6px; text-align:left; }
+
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  input, select, button, textarea { font-size: 16px; padding: 10px; }
+  .row { flex-direction: column; }
+  .col { min-width: 100%; }
+}
+
+</style>
+</head>
+<body>
+<div class="container">
+<h2>Z Raporu Düzenleyici</h2>
+<p class="small">Bu dosyayı açtıktan sonra şablon Excel dosyanızı yükleyin, formu doldurun ve "Düzenle ve İndir"e basın.</p>
+
+<label>Excel Dosyası Yükle (.xlsx):</label>
+<input type="file" id="excelFile" accept=".xlsx">
+
+<div class="row">
+  <div class="col">
+    <label>Başlangıç Tarihi:</label>
+    <input type="date" id="startDate">
+  </div>
+<div style="margin-top:10px;">
+  <button type="button" onclick="startVoiceCommand()">🎤 Sesli Komut ile Z No Güncelle</button>
+</div>
+
+  <div class="col">
+    <label>Bitiş Tarihi:</label>
+    <input type="date" id="endDate">
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <label>Z No Başlangıç:</label>
+    <input type="number" id="zStart">
+  </div>
+  <div class="col">
+    <label>Z No Bitiş:</label>
+    <input type="number" id="zEnd">
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <label>Satış Türü (rakamsal):</label>
+    <input type="number" id="satisTuru">
+  </div>
+  <div class="col">
+    <label>Gelir Kayıt Türü (rakamsal):</label>
+    <input type="number" id="gelirKayitTuru">
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <label>Gelir Kayıt Alt Türü (rakamsal):</label>
+    <input type="number" id="gelirKayitAltTuru">
+  </div>
+  <div class="col">
+    <label>KDV'siz İşlem:</label>
+    <select id="kdvsizIslem">
+      <option value="Yoktur">Yoktur</option>
+      <option value="Vardır">Vardır</option>
+    </select>
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <label>KDV Oranı (ör. 20):</label>
+    <input type="number" id="kdvOrani" step="0.01">
+  </div>
+  <div class="col">
+    <label>Faaliyet Kodu:</label>
+    <input type="text" id="faaliyetKodu">
+  </div>
+</div>
+
+<div class="row">
+  <div class="col">
+    <label>Kredi Kartı (ör. Var / Yok / tutar):</label>
+    <input type="text" id="krediKarti">
+  </div>
+  <div class="col">
+    <label>Z No → Tutar (ör format: 520:1594.06,521:5861.39)</label>
+    <input type="text" id="znoTutar" placeholder="520:1594.06,521:5861.39">
+  </div>
+</div>
+
+<div style="margin-top:10px;">
+  <button onclick="duzenle()">Düzenle ve İndir</button>
+</div>
+
+<div class="table-wrap" id="tableWrap" style="display:none;">
+  <strong>Eklenen Z No → Tutar</strong>
+  <table id="zNoTable"><thead><tr><th>Z No</th><th>Tutar</th></tr></thead><tbody></tbody></table>
+</div>
+
+<p class="small" style="margin-top:12px;">Not: Tutar sütunu uygulamada <strong>10. sütun</strong> (Excel'de J sütunu, indeksi 9) kabul edilmiştir. Tarihlerde saat bilgisi silinecek, sonuçlar virgülden sonra 2 basamaklı olacaktır.</p>
+</div>
+
+<script>
+
+}
+  }
+});
+
+
+
+
+
+function startVoiceCommand() {
+  if (!workbook) {
+    alert("Lütfen önce Excel dosyası yükleyin.");
+    return;
+  }
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    alert("Tarayıcınız sesli komutu desteklemiyor. Lütfen HTTPS altında Android Chrome veya iOS Safari kullanın.");
+    return;
+  }
+  try {
+    const recognition = new SpeechRecognition();
+    recognition.lang = "tr-TR";
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onstart = function() { console.log("Ses tanıma başladı"); };
+    recognition.onresult = function(event) {
+      const transcript = event.results[0][0].transcript;
+      console.log("Sesli komut:", transcript);
+      applyVoiceCommand(transcript);
+    };
+    recognition.onerror = function(event) {
+      console.error("SpeechRecognition hata", event);
+      alert("Sesli komut hatası: " + (event.error || event.message || JSON.stringify(event)));
+    };
+    recognition.onend = function() { console.log("Ses tanıma bitti"); };
+    recognition.start();
+  } catch (e) {
+    console.error(e);
+    alert("Sesli komut başlatılamadı: " + e.message);
+  }
+}
+
+
+  if (!('webkitSpeechRecognition' in window)) {
+    alert("Tarayıcınız sesli komutu desteklemiyor.");
+    return;
+  }
+  const recognition = new webkitSpeechRecognition();
+  recognition.lang = "tr-TR";
+  recognition.start();
+  recognition.onresult = function(event) {
+    const transcript = event.results[0][0].transcript;
+    console.log("Sesli komut:", transcript);
+    applyVoiceCommand(transcript);
+  };
+}
+
+function applyVoiceCommand(command) {
+  // Komuttan Z No, tutar ve kredi kartı tutarını çekelim
+  const znoMatch = command.match(/z\s*no\s*(\d+)/i);
+  const tutarMatch = command.match(/tutar[aı]?[\s:]*([\d.,]+)/i);
+  const kkMatch = command.match(/kredi\s*kart[ıi]na?[\s:]*([\d.,]+)/i);
+
+  if (!znoMatch) {
+    alert("Z No bulunamadı.");
+    return;
+  }
+  const zNo = parseInt(znoMatch[1]);
+  const tutar = tutarMatch ? parseFloat(tutarMatch[1].replace(",", ".")) : null;
+  const krediKartiTutar = kkMatch ? parseFloat(kkMatch[1].replace(",", ".")) : null;
+
+  const sheetName = workbook.SheetNames[0];
+  const ws = workbook.Sheets[sheetName];
+  const data = XLSX.utils.sheet_to_json(ws, {header:1, raw:false});
+
+  // İlgili satırı bul
+  let found = false;
+  for (let i = 1; i < data.length; i++) {
+    if (parseInt(data[i][2]) === zNo) { // Z No sütunu index 2
+      if (tutar !== null) data[i][9] = tutar.toFixed(2); // 10. sütun
+      if (krediKartiTutar !== null) data[i][18] = krediKartiTutar.toFixed(2); // 19. sütun
+      found = true;
+      break;
+    }
+  }
+
+  if (!found) {
+    alert("Z No bulunamadı: " + zNo);
+    return;
+  }
+
+  // Güncellenmiş Excel'i kaydet
+  const newWs = XLSX.utils.aoa_to_sheet(data);
+  const newWb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(newWb, newWs, sheetName);
+  XLSX.writeFile(newWb, "zraporu_seslikomut.xlsx");
+
+  alert("Z No " + zNo + " güncellendi.");
+}
+
+
+let workbook;
+
+document.getElementById('excelFile').addEventListener('change', function(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(evt) {
+    const data = new Uint8Array(evt.target.result);
+    workbook = XLSX.read(data, {type: 'array'});
+    alert("Excel yüklendi: " + workbook.SheetNames.join(", "));
+  };
+  reader.readAsArrayBuffer(file);
+});
+
+function parseZNoTutar(str) {
+  const map = {};
+  if (!str) return map;
+  str.split(",").forEach(pair => {
+    let [z,t] = pair.split(":").map(s => s && s.trim());
+    if (!z) return;
+    z = parseInt(z);
+    t = t ? parseFloat(t.toString().replace(",", ".")) : 0;
+    if (!isNaN(z) && !isNaN(t)) map[z] = t;
+  });
+  return map;
+}
+
+function duzenle() {
+  if (!workbook) { alert("Lütfen önce Excel dosyası yükleyin."); return; }
+
+  const sheetName = workbook.SheetNames[0];
+  const ws = workbook.Sheets[sheetName];
+  const data = XLSX.utils.sheet_to_json(ws, {header:1, raw:false});
+
+  const startDateVal = document.getElementById('startDate').value;
+  const endDateVal = document.getElementById('endDate').value;
+  const zStart = parseInt(document.getElementById('zStart').value);
+  const zEnd = parseInt(document.getElementById('zEnd').value);
+  const satisTuru = document.getElementById('satisTuru').value;
+  const gelirKayitTuru = document.getElementById('gelirKayitTuru').value;
+  const gelirKayitAltTuru = document.getElementById('gelirKayitAltTuru').value;
+  const kdvsizIslem = document.getElementById('kdvsizIslem').value;
+  const kdvOrani = parseFloat(document.getElementById('kdvOrani').value);
+  const faaliyetKodu = document.getElementById('faaliyetKodu').value;
+  const krediKarti = document.getElementById('krediKarti').value;
+  const zNoTutarMap = parseZNoTutar(document.getElementById('znoTutar').value);
+
+  if (!startDateVal || !endDateVal) { alert("Tarih aralığını girin."); return; }
+  if (isNaN(zStart) || isNaN(zEnd)) { alert("Z No aralığını girin."); return; }
+
+  const startDate = new Date(startDateVal);
+  const endDate = new Date(endDateVal);
+
+  // hazırlık - tabloda yeterli satır yoksa genişlet
+  const neededRows = Math.max((zEnd - zStart + 1), Math.ceil((endDate - startDate)/(1000*60*60*24))+1);
+  while (data.length < neededRows+1) data.push(new Array( Math.max(20, data[0].length) ).fill(""));
+
+  let zNo = zStart;
+  let curDate = new Date(startDate);
+  const bolen = (kdvOrani === 10) ? 1.10 : (kdvOrani === 1) ? 1.01 : (kdvOrani === 20) ? 1.20 : (1 + (kdvOrani/100));
+
+  const tbody = document.querySelector("#zNoTable tbody");
+  tbody.innerHTML = "";
+
+  for (let i = 1; i < data.length && zNo <= zEnd; i++) {
+    // tarih formatı gg/aa/yyyy türkçe
+    const dd = String(curDate.getDate()).padStart(2,'0');
+    const mm = String(curDate.getMonth()+1).padStart(2,'0');
+    const yy = curDate.getFullYear();
+    const dateStr = dd + "/" + mm + "/" + yy;
+
+    data[i][0] = dateStr;
+    data[i][1] = dateStr;
+    data[i][2] = zNo;
+    data[i][3] = satisTuru;
+    data[i][4] = gelirKayitTuru;
+    data[i][5] = gelirKayitAltTuru;
+    data[i][6] = kdvsizIslem;
+    data[i][7] = kdvOrani;
+    data[i][8] = faaliyetKodu;
+
+    // Z No için özel tutar varsa kullan, yoksa mevcut hücreyi (10. sütun index 9) al
+    let tutar = zNoTutarMap[zNo];
+    if (tutar === undefined) {
+      // mevcut hücre verisini al (index 9 => 10.sütun)
+      const raw = data[i][9];
+      tutar = raw === undefined || raw === null || raw === "" ? 0 : parseFloat(String(raw).replace(",",".").replace(" ",""));
+      if (isNaN(tutar)) tutar = 0;
+    }
+    // bölme ve formatlama (virgülden sonra 2 basamak)
+    const sonuc = (tutar / bolen);
+    data[i][9] = sonuc ? sonuc.toFixed(2) : "0.00";
+
+    // kredi kartı (şablonda 19. sütun index 18)
+    data[i][18] = krediKarti;
+
+    // tabloya ekle gösterim için
+    const tr = document.createElement("tr");
+    const td1 = document.createElement("td");
+    td1.innerText = zNo;
+    const td2 = document.createElement("td");
+    td2.innerText = data[i][9];
+    tr.appendChild(td1); tr.appendChild(td2);
+    tbody.appendChild(tr);
+
+    // artır
+    zNo++;
+    curDate.setDate(curDate.getDate() + 1);
+    if (curDate > endDate) curDate = new Date(startDate);
+  }
+
+  document.getElementById("tableWrap").style.display = "block";
+
+  const newWs = XLSX.utils.aoa_to_sheet(data);
+  const newWb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(newWb, newWs, "ZRaporu");
+  XLSX.writeFile(newWb, "zraporu_duzenlenmis.xlsx");
+}
+</script>
+</body>
+</html>
